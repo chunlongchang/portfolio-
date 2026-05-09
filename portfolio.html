@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Portfolio Tracker</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --panel-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --green: #15803d;
+    --red: #dc2626;
+    --yellow: #ca8a04;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: var(--shadow);
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  h2 { margin: 0 0 16px 0; font-size: 16px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .last-updated { font-size: 12px; color: var(--muted); margin-right: 12px; }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); }
+  button.secondary:hover { background: var(--border); }
+  button.danger { background: transparent; color: var(--red); padding: 4px 8px; font-size: 12px; }
+  button.danger:hover { background: rgba(239, 68, 68, 0.1); }
+  main { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+  section { margin-bottom: 32px; }
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .metric {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+  }
+  .metric-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .metric-value { font-size: 24px; font-weight: 600; }
+  .metric-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: right;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 500; color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; }
+  tbody tr:hover { background: var(--panel-2); }
+  tbody tr:last-child td { border-bottom: none; }
+  .symbol { font-weight: 600; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .muted { color: var(--muted); }
+  form { display: grid; grid-template-columns: repeat(6, 1fr) auto; gap: 12px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  input, select {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  .empty { text-align: center; padding: 32px; color: var(--muted); font-size: 13px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+  .badge.buy { background: rgba(34, 197, 94, 0.15); color: var(--green); }
+  .badge.sell { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+  /* Cloud sync */
+  .sync-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-right: 4px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .sync-status:hover { background: var(--panel-2); }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .sync-dot.ok { background: var(--green); }
+  .sync-dot.error { background: var(--red); }
+  .sync-dot.syncing { background: var(--yellow); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 16px;
+  }
+  .modal {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 520px;
+    width: 100%;
+    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.2);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 18px; margin: 0 0 8px 0; }
+  .modal p { font-size: 13px; color: var(--muted); margin: 8px 0; }
+  .modal ol { padding-left: 20px; line-height: 1.7; font-size: 13px; color: var(--text); }
+  .modal ol li { margin-bottom: 4px; }
+  .modal a { color: var(--accent); }
+  .modal code { background: var(--panel-2); padding: 2px 6px; border-radius: 4px; font-size: 12px; word-break: break-all; }
+  .modal input { width: 100%; margin-top: 6px; }
+  .modal-footer { display: flex; justify-content: space-between; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .field-group { margin: 16px 0; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  @media (max-width: 900px) {
+    form { grid-template-columns: 1fr 1fr; }
+    main { padding: 16px; }
+    header { padding: 16px; flex-wrap: wrap; gap: 12px; }
+    .actions { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Portfolio Tracker</h1>
+  <div class="actions">
+    <span class="sync-status" id="syncStatus" title="Cloud sync settings"><span class="sync-dot"></span><span id="syncLabel">Not synced</span></span>
+    <span class="last-updated" id="lastUpdated">Prices not yet fetched</span>
+    <button id="refreshBtn">Refresh Prices</button>
+    <button class="secondary" id="exportBtn">Export</button>
+    <button class="secondary" id="importBtn">Import</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+  </div>
+</header>
+
+<main>
+
+  <section class="summary" id="summary"></section>
+
+  <section>
+    <h2>Current Holdings</h2>
+    <div class="panel" style="padding: 0;">
+      <table id="holdingsTable">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Shares</th>
+            <th>Avg Cost</th>
+            <th>Cost Basis</th>
+            <th>Last Price</th>
+            <th>Market Value</th>
+            <th>Unrealized P&L</th>
+            <th>Return %</th>
+          </tr>
+        </thead>
+        <tbody id="holdingsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Add Transaction</h2>
+    <div class="panel">
+      <form id="txForm">
+        <div class="field">
+          <label>Symbol</label>
+          <input type="text" id="txSymbol" placeholder="AAPL" required style="text-transform:uppercase">
+        </div>
+        <div class="field">
+          <label>Type</label>
+          <select id="txType">
+            <option value="buy">Buy</option>
+            <option value="sell">Sell</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Shares</label>
+          <input type="number" id="txShares" step="any" min="0" placeholder="10" required>
+        </div>
+        <div class="field">
+          <label>Price / share</label>
+          <input type="number" id="txPrice" step="any" min="0" placeholder="150.00" required>
+        </div>
+        <div class="field">
+          <label>Fees</label>
+          <input type="number" id="txFees" step="any" min="0" value="0">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="txDate" required>
+        </div>
+        <button type="submit">Add</button>
+      </form>
+    </div>
+  </section>
+
+  <section>
+    <h2>Transaction History</h2>
+    <div class="panel" style="padding: 0;">
+      <table id="txTable">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Symbol</th>
+            <th>Type</th>
+            <th>Shares</th>
+            <th>Price</th>
+            <th>Fees</th>
+            <th>Total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="txBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- Cloud Sync Modal -->
+<div class="modal-overlay" id="syncModal" style="display:none">
+  <div class="modal">
+    <h2>Cloud Sync (GitHub Gist)</h2>
+    <p>Sync your portfolio across devices using a private GitHub Gist. Your data stays in your own GitHub account; this app talks directly to GitHub.</p>
+
+    <!-- NOT CONNECTED -->
+    <div id="syncSetup">
+      <ol>
+        <li>Go to <a href="https://github.com/settings/tokens?type=beta" target="_blank">github.com/settings/tokens</a> and click <b>Generate new token (fine-grained)</b>.</li>
+        <li>Set expiration (e.g. 1 year). Under <b>Account permissions</b> → <b>Gists</b>, choose <b>Read and write</b>.</li>
+        <li>Generate and copy the token (starts with <code>github_pat_</code>).</li>
+      </ol>
+      <div class="field-group">
+        <label style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;">GitHub Personal Access Token</label>
+        <input type="password" id="tokenInput" placeholder="github_pat_...">
+      </div>
+      <div class="btn-row">
+        <button id="connectNewBtn">Connect &amp; create new gist</button>
+        <button class="secondary" id="connectExistingBtn">Use existing gist ID…</button>
+      </div>
+      <div id="existingGistGroup" style="display:none; margin-top:12px;">
+        <label style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;">Existing Gist ID</label>
+        <input type="text" id="gistIdInput" placeholder="abc123def456...">
+        <div class="btn-row">
+          <button id="connectExistingGoBtn">Connect &amp; pull data</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONNECTED -->
+    <div id="syncConnected" style="display:none">
+      <p><b>Connected.</b> Changes auto-save to your private gist.</p>
+      <p>Gist ID: <code id="connectedGistId"></code></p>
+      <p>On another device (e.g. your phone), open this same hosted page, click the sync indicator, paste your token, and use <b>Use existing gist ID</b> with the ID above.</p>
+      <div class="btn-row">
+        <button id="pullBtn">Pull from cloud</button>
+        <button class="secondary" id="pushBtn">Push to cloud</button>
+        <button class="secondary" id="openGistBtn">Open gist on GitHub</button>
+        <button class="danger" id="disconnectBtn" style="margin-left:auto;">Disconnect</button>
+      </div>
+    </div>
+
+    <div id="syncMessage" style="margin-top:12px; font-size:13px;"></div>
+
+    <div class="modal-footer">
+      <button class="secondary" id="closeSyncBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'portfolio_tracker_v1';
+  const TOKEN_KEY = 'portfolio_github_token';
+  const SYNC_CONFIG_KEY = 'portfolio_sync_config';
+
+  // ---- State ----
+  let state = loadState();
+  let syncConfig = loadSyncConfig();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { console.warn('Could not load state:', e); }
+    return { transactions: [], prices: {}, lastUpdated: null };
+  }
+
+  function loadSyncConfig() {
+    try {
+      const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { gistId: null };
+  }
+
+  function saveSyncConfig() {
+    localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+  }
+
+  function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+  function setToken(t) { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); }
+  function isCloudConnected() { return !!(syncConfig.gistId && getToken()); }
+
+  function saveStateLocal() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function saveState() {
+    saveStateLocal();
+    if (isCloudConnected()) schedulePush();
+  }
+
+  // ---- GitHub Gist sync ----
+  let pushTimer = null;
+  function schedulePush() {
+    clearTimeout(pushTimer);
+    setSyncStatus('syncing', 'Saving…');
+    pushTimer = setTimeout(pushToCloud, 1500);
+  }
+
+  async function ghFetch(path, opts = {}) {
+    const token = getToken();
+    if (!token) throw new Error('No GitHub token configured');
+    const res = await fetch(`https://api.github.com${path}`, {
+      ...opts,
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+        ...(opts.headers || {})
+      }
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`GitHub API ${res.status}: ${body.slice(0, 200)}`);
+    }
+    return res.json();
+  }
+
+  async function createGist() {
+    const gist = await ghFetch('/gists', {
+      method: 'POST',
+      body: JSON.stringify({
+        description: 'Portfolio Tracker Data',
+        public: false,
+        files: { 'portfolio.json': { content: JSON.stringify(state, null, 2) } }
+      })
+    });
+    return gist.id;
+  }
+
+  async function pullFromCloud() {
+    if (!isCloudConnected()) return;
+    setSyncStatus('syncing', 'Pulling…');
+    try {
+      const gist = await ghFetch(`/gists/${syncConfig.gistId}`);
+      const file = gist.files['portfolio.json'];
+      if (!file) throw new Error('No portfolio.json found in gist');
+      const cloudState = JSON.parse(file.content);
+      if (cloudState.transactions !== undefined) {
+        state = {
+          transactions: cloudState.transactions || [],
+          prices: cloudState.prices || {},
+          lastUpdated: cloudState.lastUpdated || null
+        };
+        saveStateLocal();
+        render();
+        updateLastUpdated();
+        setSyncStatus('ok', 'Synced');
+        showSyncMessage('Pulled latest data from cloud.', 'ok');
+      }
+    } catch (e) {
+      setSyncStatus('error', 'Sync error');
+      showSyncMessage('Pull failed: ' + e.message, 'error');
+      console.error(e);
+    }
+  }
+
+  async function pushToCloud() {
+    if (!isCloudConnected()) return;
+    setSyncStatus('syncing', 'Saving…');
+    try {
+      await ghFetch(`/gists/${syncConfig.gistId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          files: { 'portfolio.json': { content: JSON.stringify(state, null, 2) } }
+        })
+      });
+      setSyncStatus('ok', 'Synced');
+    } catch (e) {
+      setSyncStatus('error', 'Sync error');
+      console.error(e);
+    }
+  }
+
+  function setSyncStatus(kind, label) {
+    const dot = document.querySelector('#syncStatus .sync-dot');
+    const lbl = document.getElementById('syncLabel');
+    dot.className = 'sync-dot ' + (kind === 'ok' ? 'ok' : kind === 'error' ? 'error' : kind === 'syncing' ? 'syncing' : '');
+    lbl.textContent = label;
+  }
+
+  function showSyncMessage(text, kind) {
+    const el = document.getElementById('syncMessage');
+    el.textContent = text;
+    el.style.color = kind === 'error' ? 'var(--red)' : kind === 'ok' ? 'var(--green)' : 'var(--muted)';
+  }
+
+  function updateSyncModalUI() {
+    const connected = isCloudConnected();
+    document.getElementById('syncSetup').style.display = connected ? 'none' : 'block';
+    document.getElementById('syncConnected').style.display = connected ? 'block' : 'none';
+    if (connected) {
+      document.getElementById('connectedGistId').textContent = syncConfig.gistId;
+    }
+  }
+
+  // ---- Money formatting ----
+  const fmt = (n, opts={}) => {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', ...opts }).format(n);
+  };
+  const fmtNum = (n, digits=4) => {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return n.toLocaleString('en-US', { maximumFractionDigits: digits });
+  };
+  const fmtPct = (n) => {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+  };
+  const signClass = (n) => n > 0 ? 'pos' : n < 0 ? 'neg' : 'muted';
+
+  // ---- Compute holdings from transactions ----
+  // Uses average-cost method: each buy adjusts the running avg cost; sells reduce shares at the avg cost.
+  function computeHoldings() {
+    const holdings = {};
+    const sorted = [...state.transactions].sort((a, b) => a.date.localeCompare(b.date));
+
+    for (const tx of sorted) {
+      const sym = tx.symbol;
+      if (!holdings[sym]) holdings[sym] = { symbol: sym, shares: 0, costBasis: 0, realized: 0 };
+      const h = holdings[sym];
+      const txTotal = tx.shares * tx.price + (tx.fees || 0);
+
+      if (tx.type === 'buy') {
+        h.shares += tx.shares;
+        h.costBasis += txTotal;
+      } else {
+        const avgCost = h.shares > 0 ? h.costBasis / h.shares : 0;
+        const proceeds = tx.shares * tx.price - (tx.fees || 0);
+        h.realized += proceeds - tx.shares * avgCost;
+        h.costBasis -= avgCost * tx.shares;
+        h.shares -= tx.shares;
+        if (h.shares < 1e-9) { h.shares = 0; h.costBasis = 0; }
+      }
+    }
+    return Object.values(holdings).filter(h => h.shares > 1e-9);
+  }
+
+  // ---- Render ----
+  function render() {
+    renderHoldings();
+    renderTransactions();
+    renderSummary();
+  }
+
+  function renderHoldings() {
+    const tbody = document.getElementById('holdingsBody');
+    const holdings = computeHoldings();
+    if (holdings.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty">No holdings yet. Add your first transaction below.</td></tr>';
+      return;
+    }
+    holdings.sort((a, b) => a.symbol.localeCompare(b.symbol));
+    tbody.innerHTML = holdings.map(h => {
+      const avgCost = h.costBasis / h.shares;
+      const price = state.prices[h.symbol];
+      const mktValue = price ? price * h.shares : null;
+      const pnl = mktValue !== null ? mktValue - h.costBasis : null;
+      const pct = pnl !== null && h.costBasis > 0 ? (pnl / h.costBasis) * 100 : null;
+      return `
+        <tr>
+          <td class="symbol">${h.symbol}</td>
+          <td>${fmtNum(h.shares)}</td>
+          <td>${fmt(avgCost)}</td>
+          <td>${fmt(h.costBasis)}</td>
+          <td>${price ? fmt(price) : '<span class="muted">—</span>'}</td>
+          <td>${mktValue !== null ? fmt(mktValue) : '<span class="muted">—</span>'}</td>
+          <td class="${pnl !== null ? signClass(pnl) : 'muted'}">${pnl !== null ? fmt(pnl) : '—'}</td>
+          <td class="${pct !== null ? signClass(pct) : 'muted'}">${fmtPct(pct)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderTransactions() {
+    const tbody = document.getElementById('txBody');
+    if (state.transactions.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty">No transactions yet.</td></tr>';
+      return;
+    }
+    const sorted = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date));
+    tbody.innerHTML = sorted.map(tx => {
+      const total = tx.shares * tx.price + (tx.type === 'buy' ? (tx.fees || 0) : -(tx.fees || 0));
+      return `
+        <tr>
+          <td>${tx.date}</td>
+          <td class="symbol">${tx.symbol}</td>
+          <td><span class="badge ${tx.type}">${tx.type}</span></td>
+          <td>${fmtNum(tx.shares)}</td>
+          <td>${fmt(tx.price)}</td>
+          <td>${fmt(tx.fees || 0)}</td>
+          <td>${fmt(total)}</td>
+          <td><button class="danger" onclick="deleteTx('${tx.id}')">Delete</button></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderSummary() {
+    const holdings = computeHoldings();
+    let totalCost = 0, totalValue = 0, anyPriced = false;
+    for (const h of holdings) {
+      totalCost += h.costBasis;
+      const price = state.prices[h.symbol];
+      if (price) { totalValue += price * h.shares; anyPriced = true; }
+      else totalValue += h.costBasis; // fall back to cost so total isn't misleading
+    }
+    const totalRealized = state.transactions.reduce((sum, tx) => {
+      // realized recompute is in computeHoldings; quick aggregate here
+      return sum;
+    }, 0);
+    // Compute realized properly
+    let realized = 0;
+    const tmp = {};
+    const sorted = [...state.transactions].sort((a,b) => a.date.localeCompare(b.date));
+    for (const tx of sorted) {
+      if (!tmp[tx.symbol]) tmp[tx.symbol] = { shares: 0, costBasis: 0 };
+      const h = tmp[tx.symbol];
+      if (tx.type === 'buy') {
+        h.shares += tx.shares;
+        h.costBasis += tx.shares * tx.price + (tx.fees || 0);
+      } else {
+        const avg = h.shares > 0 ? h.costBasis / h.shares : 0;
+        realized += (tx.price * tx.shares - (tx.fees || 0)) - avg * tx.shares;
+        h.costBasis -= avg * tx.shares;
+        h.shares -= tx.shares;
+      }
+    }
+    const unrealized = anyPriced ? totalValue - totalCost : null;
+    const pct = totalCost > 0 && unrealized !== null ? (unrealized / totalCost) * 100 : null;
+    document.getElementById('summary').innerHTML = `
+      <div class="metric">
+        <div class="metric-label">Cost Basis</div>
+        <div class="metric-value">${fmt(totalCost)}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Market Value</div>
+        <div class="metric-value">${anyPriced ? fmt(totalValue) : '<span class="muted">Refresh to see</span>'}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Unrealized P&L</div>
+        <div class="metric-value ${unrealized !== null ? signClass(unrealized) : 'muted'}">${unrealized !== null ? fmt(unrealized) : '—'}</div>
+        <div class="metric-sub ${pct !== null ? signClass(pct) : ''}">${pct !== null ? fmtPct(pct) : ''}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Realized P&L (lifetime)</div>
+        <div class="metric-value ${signClass(realized)}">${fmt(realized)}</div>
+      </div>
+    `;
+  }
+
+  // ---- Live price fetch (Stooq, no API key needed) ----
+  async function refreshPrices() {
+    const holdings = computeHoldings();
+    const symbols = holdings.map(h => h.symbol);
+    if (symbols.length === 0) {
+      alert('Add at least one transaction first.');
+      return;
+    }
+    const btn = document.getElementById('refreshBtn');
+    btn.disabled = true; btn.textContent = 'Fetching…';
+    let succeeded = 0, failed = [];
+    for (const sym of symbols) {
+      try {
+        // Stooq expects lowercase + .us suffix for US tickers
+        const url = `https://stooq.com/q/l/?s=${encodeURIComponent(sym.toLowerCase() + '.us')}&f=sd2t2ohlcv&h&e=csv`;
+        const res = await fetch(url);
+        const text = await res.text();
+        const lines = text.trim().split('\n');
+        if (lines.length < 2) throw new Error('No data');
+        const cols = lines[1].split(',');
+        // CSV: Symbol,Date,Time,Open,High,Low,Close,Volume
+        const close = parseFloat(cols[6]);
+        if (!isNaN(close) && close > 0) {
+          state.prices[sym] = close;
+          succeeded++;
+        } else {
+          failed.push(sym);
+        }
+      } catch (e) {
+        failed.push(sym);
+      }
+    }
+    state.lastUpdated = new Date().toISOString();
+    saveState();
+    render();
+    updateLastUpdated();
+    btn.disabled = false; btn.textContent = 'Refresh Prices';
+    if (failed.length > 0) {
+      alert(`Updated ${succeeded} / ${symbols.length} symbols.\nFailed: ${failed.join(', ')}\n\nNote: Stooq covers most US tickers. For non-US symbols, you may need to enter prices manually.`);
+    }
+  }
+
+  function updateLastUpdated() {
+    const el = document.getElementById('lastUpdated');
+    if (state.lastUpdated) {
+      const d = new Date(state.lastUpdated);
+      el.textContent = `Updated ${d.toLocaleString()}`;
+    }
+  }
+
+  // ---- Event handlers ----
+  document.getElementById('txForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const tx = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      symbol: document.getElementById('txSymbol').value.trim().toUpperCase(),
+      type: document.getElementById('txType').value,
+      shares: parseFloat(document.getElementById('txShares').value),
+      price: parseFloat(document.getElementById('txPrice').value),
+      fees: parseFloat(document.getElementById('txFees').value) || 0,
+      date: document.getElementById('txDate').value,
+    };
+    if (!tx.symbol || tx.shares <= 0 || tx.price < 0) return;
+    state.transactions.push(tx);
+    saveState();
+    render();
+    e.target.reset();
+    document.getElementById('txDate').valueAsDate = new Date();
+  });
+
+  window.deleteTx = function(id) {
+    if (!confirm('Delete this transaction?')) return;
+    state.transactions = state.transactions.filter(t => t.id !== id);
+    saveState();
+    render();
+  };
+
+  document.getElementById('refreshBtn').addEventListener('click', refreshPrices);
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `portfolio-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  });
+
+  document.getElementById('importBtn').addEventListener('click', () => {
+    document.getElementById('importFile').click();
+  });
+  document.getElementById('importFile').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const imported = JSON.parse(ev.target.result);
+        if (!imported.transactions) throw new Error('Invalid file');
+        if (!confirm(`Replace current data with ${imported.transactions.length} transactions from file?`)) return;
+        state = { transactions: imported.transactions, prices: imported.prices || {}, lastUpdated: imported.lastUpdated || null };
+        saveState();
+        render();
+        updateLastUpdated();
+      } catch (err) {
+        alert('Could not import file: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  // ---- Sync modal wiring ----
+  const syncModal = document.getElementById('syncModal');
+  function openSyncModal() {
+    updateSyncModalUI();
+    showSyncMessage('', '');
+    syncModal.style.display = 'flex';
+  }
+  function closeSyncModal() { syncModal.style.display = 'none'; }
+
+  document.getElementById('syncStatus').addEventListener('click', openSyncModal);
+  document.getElementById('closeSyncBtn').addEventListener('click', closeSyncModal);
+  syncModal.addEventListener('click', (e) => { if (e.target === syncModal) closeSyncModal(); });
+
+  document.getElementById('connectExistingBtn').addEventListener('click', () => {
+    document.getElementById('existingGistGroup').style.display = 'block';
+  });
+
+  document.getElementById('connectNewBtn').addEventListener('click', async () => {
+    const token = document.getElementById('tokenInput').value.trim();
+    if (!token) { showSyncMessage('Paste your GitHub token first.', 'error'); return; }
+    setToken(token);
+    showSyncMessage('Creating gist…', '');
+    try {
+      const id = await createGist();
+      syncConfig.gistId = id;
+      saveSyncConfig();
+      updateSyncModalUI();
+      setSyncStatus('ok', 'Synced');
+      showSyncMessage('Connected. Your data will sync automatically.', 'ok');
+    } catch (e) {
+      setToken('');
+      showSyncMessage('Could not create gist: ' + e.message, 'error');
+    }
+  });
+
+  document.getElementById('connectExistingGoBtn').addEventListener('click', async () => {
+    const token = document.getElementById('tokenInput').value.trim();
+    const gistId = document.getElementById('gistIdInput').value.trim();
+    if (!token || !gistId) { showSyncMessage('Need both token and gist ID.', 'error'); return; }
+    setToken(token);
+    syncConfig.gistId = gistId;
+    saveSyncConfig();
+    showSyncMessage('Connecting & pulling data…', '');
+    await pullFromCloud();
+    updateSyncModalUI();
+  });
+
+  document.getElementById('pullBtn').addEventListener('click', async () => {
+    if (!confirm('Replace your local data with the cloud version?')) return;
+    await pullFromCloud();
+  });
+
+  document.getElementById('pushBtn').addEventListener('click', async () => {
+    await pushToCloud();
+    showSyncMessage('Pushed local data to cloud.', 'ok');
+  });
+
+  document.getElementById('openGistBtn').addEventListener('click', () => {
+    window.open(`https://gist.github.com/${syncConfig.gistId}`, '_blank');
+  });
+
+  document.getElementById('disconnectBtn').addEventListener('click', () => {
+    if (!confirm('Disconnect from cloud sync? Your local data is kept; the gist itself is not deleted.')) return;
+    setToken('');
+    syncConfig = { gistId: null };
+    saveSyncConfig();
+    setSyncStatus('', 'Not synced');
+    updateSyncModalUI();
+    showSyncMessage('Disconnected.', '');
+  });
+
+  // ---- Init ----
+  document.getElementById('txDate').valueAsDate = new Date();
+  render();
+  updateLastUpdated();
+  if (isCloudConnected()) {
+    setSyncStatus('syncing', 'Pulling…');
+    pullFromCloud();
+  } else {
+    setSyncStatus('', 'Not synced');
+  }
+</script>
+
+</body>
+</html>
